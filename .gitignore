@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.netlify/
+.env
+.env.*
+!.env.example
+Calvino_Arabic_Trial.zip
+.DS_Store
+Thumbs.db

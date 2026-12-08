@@ -459,7 +459,7 @@ function PublicPage({ services, onAdmin }) {
           </div>
         </div>
         <div className="footer-bottom">
-          <span>© {new Date().getFullYear()} البهاء. جميع الحقوق محفوظة.</span>
+          <span>© البهاء. جميع الحقوق محفوظة.</span>
           <a className="footer-privacy" href="#/privacy">سياسة الخصوصية</a>
         </div>
       </footer>

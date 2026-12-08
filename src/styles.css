@@ -36,14 +36,14 @@ button { cursor: pointer; }
 .site-header { height: 82px; position: relative; z-index: 4; background: #fbf5eb; }
 .header-inner { width: min(1240px, calc(100% - 64px)); height: 100%; margin: auto; display: flex; align-items: center; justify-content: space-between; gap: 32px; }
 .brand { display: inline-flex; align-items: center; gap: 11px; flex-shrink: 0; }
-.brand-mark { width: 43px; height: 43px; border: 1.5px solid var(--gold); border-radius: 14px 14px 14px 4px; display: flex; align-items: center; justify-content: center; gap: 3px; transform: rotate(-4deg); }
+.brand-mark { width: 52px; height: 52px; border: 2px solid var(--gold); border-radius: 14px 14px 14px 4px; display: flex; align-items: center; justify-content: center; gap: 4px; transform: rotate(-4deg); }
 .brand-mark span { width: 4px; border-radius: 8px; background: var(--teal); display: block; transform: skew(-16deg); }
 .brand-mark span:nth-child(1) { height: 13px; }
 .brand-mark span:nth-child(2) { height: 22px; background: var(--gold); }
 .brand-mark span:nth-child(3) { height: 17px; }
 .brand-copy { display: flex; flex-direction: column; line-height: 1.15; }
-.brand-copy strong { font-size: 19px; color: var(--navy); font-weight: 700; }
-.brand-copy small { color: #a88743; font-size: 9px; letter-spacing: 2.4px; margin-top: 4px; direction: ltr; text-align: right; }
+.brand-copy strong { font-size: 24px; color: var(--navy); font-weight: 800; }
+.brand-copy small { color: #a88743; font-size: 10px; letter-spacing: 2.7px; margin-top: 4px; direction: ltr; text-align: right; }
 .main-nav { display: flex; align-items: center; gap: 39px; color: #627268; font-size: 13px; }
 .main-nav a { transition: color .2s; }
 .main-nav a:hover, .footer-links a:hover { color: var(--gold-dark); }
@@ -258,9 +258,9 @@ button { cursor: pointer; }
   .site-header { height: 70px; }
   .header-inner { gap: 12px; }
   .brand { gap: 8px; }
-  .brand-mark { width: 37px; height: 37px; border-radius: 12px 12px 12px 4px; }
-  .brand-copy strong { font-size: 16px; }
-  .brand-copy small { font-size: 8px; }
+  .brand-mark { width: 44px; height: 44px; border-radius: 12px 12px 12px 4px; }
+  .brand-copy strong { font-size: 20px; }
+  .brand-copy small { font-size: 9px; }
   .main-nav { display: none; }
   .header-cta { min-height: 37px; padding: 0 11px; font-size: 9px; }
   .header-cta svg { width: 15px; }

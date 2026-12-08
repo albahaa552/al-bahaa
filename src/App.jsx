@@ -35,11 +35,11 @@ function readServices() {
     const savedServices = JSON.parse(saved);
     if (!Array.isArray(savedServices)) return initialServices;
 
-    const migrationKey = 'al-bahaa-catalog-v6-migrated';
+    const migrationKey = 'al-bahaa-catalog-v7-migrated';
     if (!localStorage.getItem(migrationKey)) {
       localStorage.setItem(migrationKey, 'true');
       const updates = new Map(initialServices.map((service) => [service.id, service]));
-      return savedServices.filter((saved) => saved.id !== 'rental-contract-electricity').map((saved) => updates.has(saved.id)
+      return savedServices.filter((saved) => !['rental-contract-electricity', 'financing-shopping', 'traffic-financing'].includes(saved.id)).map((saved) => updates.has(saved.id)
         ? { ...saved, ...updates.get(saved.id) }
         : saved);
     }

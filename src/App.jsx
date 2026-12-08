@@ -35,11 +35,11 @@ function readServices() {
     const savedServices = JSON.parse(saved);
     if (!Array.isArray(savedServices)) return initialServices;
 
-    const migrationKey = 'al-bahaa-catalog-v5-migrated';
+    const migrationKey = 'al-bahaa-catalog-v6-migrated';
     if (!localStorage.getItem(migrationKey)) {
       localStorage.setItem(migrationKey, 'true');
       const updates = new Map(initialServices.map((service) => [service.id, service]));
-      return savedServices.map((saved) => updates.has(saved.id)
+      return savedServices.filter((saved) => saved.id !== 'rental-contract-electricity').map((saved) => updates.has(saved.id)
         ? { ...saved, ...updates.get(saved.id) }
         : saved);
     }

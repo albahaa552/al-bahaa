@@ -590,16 +590,17 @@ body { background: #f5eedf; color: #4c4b3c; }
   gap: 10px;
 }
 .footer-brand .brand-mark {
-  width: 60px;
-  height: 60px;
+  width: 72px;
+  height: 72px;
+  border-width: 2px;
 }
-.footer-brand .brand-mark span { width: 5px; }
-.footer-brand .brand-mark span:nth-child(1) { height: 17px; }
-.footer-brand .brand-mark span:nth-child(2) { height: 29px; }
-.footer-brand .brand-mark span:nth-child(3) { height: 22px; }
+.footer-brand .brand-mark span { width: 6px; }
+.footer-brand .brand-mark span:nth-child(1) { height: 20px; }
+.footer-brand .brand-mark span:nth-child(2) { height: 35px; }
+.footer-brand .brand-mark span:nth-child(3) { height: 27px; }
 .footer-brand .brand-copy { align-items: center; }
-.footer-brand .brand-copy strong { font-size: 31px; }
-.footer-brand .brand-copy small { font-size: 12px; letter-spacing: 3.1px; }
+.footer-brand .brand-copy strong { font-size: 38px; }
+.footer-brand .brand-copy small { font-size: 13px; letter-spacing: 3.4px; }
 .footer-brand > p {
   max-width: 480px;
   margin: 0;

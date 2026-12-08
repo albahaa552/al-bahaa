@@ -449,11 +449,19 @@ function PublicPage({ services, onAdmin }) {
 
       <footer className="site-footer">
         <div className="footer-main">
-          <div className="footer-brand"><Brand /><p>خدمات تمويل وإلكترونية ومكتبية تساعدك على إنجاز احتياجاتك بكل سهولة.</p></div>
-          <div className="footer-links"><strong>روابط سريعة</strong><a href="#services">خدماتنا</a><a href="#social-security-guide">دليل الضمان</a><a href="#how-it-works">كيف نعمل</a><a href="#/blog">المدونة</a><a href="#/faq">الأسئلة الشائعة</a><a href="#/contact">تواصل معنا</a><a href="#/privacy">سياسة الخصوصية</a><a href="#/terms">الشروط والأحكام</a><strong>تابعنا</strong><a href="https://snapchat.com/t/nW88RMW6" target="_blank" rel="noreferrer">سناب شات</a><a href="https://www.tiktok.com/@albha048" target="_blank" rel="noreferrer">تيك توك</a></div>
-          <div className="footer-contact"><strong>تواصلي معنا</strong><p>فريق خدمة العملاء جاهز لمساعدتك.</p><WhatsAppButton>راسلنا عبر واتساب</WhatsAppButton></div>
+          <div className="footer-brand">
+            <Brand />
+            <p>خدمات إلكترونية ومكتبية تساعدك على إنجاز احتياجاتك بكل سهولة.</p>
+            <nav className="footer-socials" aria-label="روابط التواصل الاجتماعي">
+              <a href="https://snapchat.com/t/nW88RMW6" target="_blank" rel="noreferrer">سناب شات</a>
+              <a href="https://www.tiktok.com/@albha048" target="_blank" rel="noreferrer">تيك توك</a>
+            </nav>
+          </div>
         </div>
-        <div className="footer-bottom"><span>© {new Date().getFullYear()} البهاء للخدمات الإلكترونية. جميع الحقوق محفوظة.</span><button onClick={onAdmin}>إدارة المنصة</button></div>
+        <div className="footer-bottom">
+          <span>© {new Date().getFullYear()} البهاء. جميع الحقوق محفوظة.</span>
+          <a className="footer-privacy" href="#/privacy">سياسة الخصوصية</a>
+        </div>
       </footer>
     </>
   );

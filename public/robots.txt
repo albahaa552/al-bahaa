@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://albahaa.com/sitemap.xml
+Sitemap: https://shmka89-debug.github.io/al-bahaa/sitemap.xml

@@ -11,7 +11,6 @@ export const initialServices = [
   { id: 'citizen', name: 'حساب المواطن', category: 'الخدمات الحكومية', description: 'تسجيل أو تحديث بيانات الحساب ومتابعة الأهلية.', icon: '📋', featured: true },
   { id: 'sakani', name: 'خدمات سكني', category: 'الخدمات الحكومية', description: 'مساندة في خدمات سكني وتقديم الطلبات الإلكترونية.', icon: '🏠', featured: false },
   { id: 'jobs', name: 'التقديم على الوظائف', category: 'التوظيف وتمهير', description: 'ترتيب بياناتك ومساعدتك في التقديم على الفرص المناسبة.', icon: '💼', featured: true },
-  { id: 'tamheer', name: 'التسجيل في تمهير', category: 'التوظيف وتمهير', description: 'مساعدة في التسجيل ومتابعة إجراءات برنامج تمهير.', icon: '🎯', featured: false },
   { id: 'resume', name: 'سيرة ذاتية احترافية', category: 'السير الذاتية', description: 'إعداد سيرة ذاتية منظمة تبرز خبراتك ومهاراتك.', icon: '📄', featured: true },
   { id: 'letter', name: 'كتابة خطاب رسمي', category: 'الخدمات المكتبية', description: 'صياغة خطاب رسمي واضح ومناسب لاحتياجك.', icon: '✉️', featured: false },
   { id: 'petition', name: 'كتابة معروض', category: 'الخدمات المكتبية', description: 'إعداد معروض بصياغة مرتبة وفق الغرض المطلوب.', icon: '🖋️', featured: false },

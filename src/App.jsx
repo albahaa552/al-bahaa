@@ -1,20 +1,30 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { categories, initialServices } from './data/services.js';
 
-const STORAGE_KEY = 'al-bahaa-services-v1';
-const ORDERS_KEY = 'al-bahaa-orders-v1';
-const ARTICLES_KEY = 'al-bahaa-articles-v1';
-const TESTIMONIALS_KEY = 'al-bahaa-testimonials-v1';
 const WHATSAPP_NUMBER = '966500022682';
+const PRICE_NOTE = 'تختلف حسب نوع الخدمة ومتطلباتها، وتُوضَّح التكلفة قبل تنفيذ الطلب';
 
-function readLocalArray(key, fallback = []) {
-  try {
-    const value = JSON.parse(localStorage.getItem(key));
-    return Array.isArray(value) ? value : fallback;
-  } catch {
-    return fallback;
-  }
+// مفاتيح قديمة كانت تحفظ قائمة الخدمات وبيانات الطلبات في متصفح الزائر؛ نحذفها مرة عند التحميل.
+const LEGACY_STORAGE_KEYS = ['al-bahaa-services-v1', 'al-bahaa-orders-v1', 'al-bahaa-catalog-v7-migrated'];
+try {
+  LEGACY_STORAGE_KEYS.forEach((key) => localStorage.removeItem(key));
+} catch {
+  // التخزين المحلي غير متاح؛ لا شيء لحذفه.
 }
+
+const HOME_LINKS = [
+  ['#services', 'خدماتنا'],
+  ['#social-security-guide', 'دليل الضمان'],
+  ['#how-it-works', 'كيف نعمل'],
+  ['#/about', 'عن البهاء'],
+];
+
+const ROUTE_LINKS = [
+  ['#home', 'الرئيسية'],
+  ['#services', 'الخدمات'],
+  ['#/about', 'عن البهاء'],
+  ['#/contact', 'تواصل معنا'],
+];
 
 function setPageMeta(title, description) {
   document.title = `${title} | البهاء للخدمات الإلكترونية`;
@@ -27,28 +37,18 @@ function setPageMeta(title, description) {
   meta.content = description;
 }
 
-function readServices() {
-  try {
-    const saved = localStorage.getItem(STORAGE_KEY);
-    if (!saved) return initialServices;
-
-    const savedServices = JSON.parse(saved);
-    if (!Array.isArray(savedServices)) return initialServices;
-
-    const migrationKey = 'al-bahaa-catalog-v7-migrated';
-    if (!localStorage.getItem(migrationKey)) {
-      localStorage.setItem(migrationKey, 'true');
-      const updates = new Map(initialServices.map((service) => [service.id, service]));
-      return savedServices.filter((saved) => !['rental-contract-electricity', 'financing-shopping', 'traffic-financing'].includes(saved.id)).map((saved) => updates.has(saved.id)
-        ? { ...saved, ...updates.get(saved.id) }
-        : saved);
-    }
-
-    return savedServices;
-  } catch (error) {
-    console.error('تعذر قراءة قائمة الخدمات المحفوظة:', error);
-    return initialServices;
-  }
+// توحيد الحروف العربية للبحث: أ/إ/آ → ا، ة → ه، ى → ي، وحذف التشكيل والتطويل و«ال» التعريف.
+function normalizeArabic(text) {
+  return String(text || '')
+    .replace(/[\u064B-\u065F\u0670\u0640]/g, '')
+    .replace(/[أإآٱ]/g, 'ا')
+    .replace(/ة/g, 'ه')
+    .replace(/ى/g, 'ي')
+    .toLowerCase()
+    .split(/\s+/)
+    .map((word) => (word.startsWith('ال') && word.length > 3 ? word.slice(2) : word))
+    .join(' ')
+    .trim();
 }
 
 function whatsappLink(serviceName) {
@@ -91,6 +91,35 @@ function WhatsAppButton({ serviceName, children, className = '' }) {
   );
 }
 
+function SiteHeader({ links, id }) {
+  const [menuOpen, setMenuOpen] = useState(false);
+  return (
+    <header className={`site-header${menuOpen ? ' menu-open' : ''}`} id={id}>
+      <div className="header-inner">
+        <Brand />
+        <nav id="main-nav" className="main-nav" aria-label="التنقل الرئيسي">
+          {links.map(([href, label]) => (
+            <a key={href} href={href} onClick={() => setMenuOpen(false)}>{label}</a>
+          ))}
+        </nav>
+        <div className="header-actions">
+          <WhatsAppButton className="header-cta">تواصل عبر واتساب</WhatsAppButton>
+          <button
+            type="button"
+            className="menu-toggle"
+            aria-controls="main-nav"
+            aria-expanded={menuOpen}
+            aria-label={menuOpen ? 'إغلاق القائمة' : 'فتح القائمة'}
+            onClick={() => setMenuOpen((open) => !open)}
+          >
+            <span aria-hidden="true">{menuOpen ? '✕' : '☰'}</span>
+          </button>
+        </div>
+      </div>
+    </header>
+  );
+}
+
 function ServiceCard({ service }) {
   return (
     <article className="service-card">
@@ -109,218 +138,26 @@ function ServiceCard({ service }) {
   );
 }
 
-function ServiceForm({ service, onSave, onCancel }) {
-  const [form, setForm] = useState(service || {
-    name: '',
-    category: 'الخدمات الحكومية',
-    description: '',
-    price: 'يحدد حسب الطلب',
-    duration: 'يحدد حسب نوع الطلب',
-    requirements: ['الهوية أو الإقامة سارية'],
-    icon: '✦',
-    featured: false,
-  });
+const HOME_TITLE = 'البهاء للخدمات الإلكترونية | AL BAHAA';
+const HOME_DESCRIPTION = 'البهاء للخدمات الإلكترونية — خدمات التمويل والدعم الحكومي والتوظيف والخدمات المكتبية في مكان واحد.';
 
-  function update(field, value) {
-    setForm((current) => ({ ...current, [field]: value }));
-  }
-
-  function submit(event) {
-    event.preventDefault();
-    if (!form.name.trim() || !form.description.trim()) return;
-    onSave({ ...form, name: form.name.trim(), description: form.description.trim() });
-  }
-
-  return (
-    <form className="admin-form" onSubmit={submit}>
-      <label>اسم الخدمة<input required value={form.name} onChange={(event) => update('name', event.target.value)} /></label>
-      <label>القسم
-        <select value={form.category} onChange={(event) => update('category', event.target.value)}>
-          {categories.filter((category) => category !== 'الكل').map((category) => <option key={category}>{category}</option>)}
-        </select>
-      </label>
-      <label>الوصف<textarea required rows="3" value={form.description} onChange={(event) => update('description', event.target.value)} /></label>
-      <label>السعر<input value={form.price || ''} onChange={(event) => update('price', event.target.value)} /></label>
-      <label>مدة التنفيذ المتوقعة<input value={form.duration || ''} onChange={(event) => update('duration', event.target.value)} /></label>
-      <label>المتطلبات والمستندات<textarea rows="3" value={(form.requirements || []).join('\n')} onChange={(event) => update('requirements', event.target.value.split('\n').filter(Boolean))} /></label>
-      <label>رمز الخدمة<input maxLength="4" value={form.icon || ''} onChange={(event) => update('icon', event.target.value)} /></label>
-      <label className="checkbox-label"><input type="checkbox" checked={Boolean(form.featured)} onChange={(event) => update('featured', event.target.checked)} /> عرض كخدمة الأكثر طلبًا</label>
-      <div className="form-actions">
-        <button className="button button-primary" type="submit">حفظ الخدمة</button>
-        <button className="button button-quiet" type="button" onClick={onCancel}>إلغاء</button>
-      </div>
-    </form>
-  );
-}
-
-function AdminPage({ services, setServices, onBack }) {
-  const [tab, setTab] = useState('services');
-  const [editing, setEditing] = useState(null);
-  const [showForm, setShowForm] = useState(false);
-  const [orders, setOrders] = useState(() => readLocalArray(ORDERS_KEY));
-  const [articles, setArticles] = useState(() => readLocalArray(ARTICLES_KEY));
-  const [testimonials, setTestimonials] = useState(() => readLocalArray(TESTIMONIALS_KEY));
-  const [articleForm, setArticleForm] = useState({ title: '', summary: '', content: '', category: 'خدمات إلكترونية', image: '', keywords: '', date: '' });
-  const [testimonialForm, setTestimonialForm] = useState({ name: '', message: '' });
-
-  function saveService(service) {
-    if (editing) {
-      setServices((current) => current.map((item) => item.id === editing.id ? { ...service, id: editing.id } : item));
-    } else {
-      setServices((current) => [...current, { ...service, id: `service-${Date.now()}` }]);
-    }
-    setEditing(null);
-    setShowForm(false);
-  }
-
-  function deleteService(id) {
-    if (window.confirm('هل تريد حذف هذه الخدمة من القائمة؟')) {
-      setServices((current) => current.filter((service) => service.id !== id));
-    }
-  }
-
-  return (
-    <main className="admin-page">
-      <header className="admin-topbar">
-        <Brand compact />
-        <button className="button button-outline" onClick={onBack}>العودة إلى الموقع <span aria-hidden="true">←</span></button>
-      </header>
-      <div className="admin-heading">
-        <span className="eyebrow">إدارة المنصة</span>
-        <h1>لوحة التحكم</h1>
-        <p>إدارة الخدمات والتفاصيل من مكان واحد.</p>
-      </div>
-      <div className="admin-stats">
-        <div className="admin-stat"><span>الخدمات المنشورة</span><strong>{services.length}</strong><small>خدمة في الكتالوج</small></div>
-        <div className="admin-stat"><span>الطلبات المسجلة</span><strong>{orders.length}</strong><small>{orders.filter((order) => order.status === 'جديد').length} طلب يحتاج متابعة</small></div>
-        <div className="admin-stat"><span>المحتوى المنشور</span><strong>{articles.length}</strong><small>{testimonials.length} رأي عميل</small></div>
-      </div>
-      <section className="admin-panel">
-        <div className="admin-tabs" role="tablist" aria-label="أقسام لوحة الإدارة">
-          <button className={tab === 'services' ? 'active' : ''} onClick={() => setTab('services')}>إدارة الخدمات</button>
-          <button className={tab === 'orders' ? 'active' : ''} onClick={() => setTab('orders')}>الطلبات</button>
-          <button className={tab === 'articles' ? 'active' : ''} onClick={() => setTab('articles')}>المقالات</button>
-          <button className={tab === 'testimonials' ? 'active' : ''} onClick={() => setTab('testimonials')}>آراء العملاء</button>
-        </div>
-        {tab === 'services' ? (
-          <>
-            <div className="admin-list-heading">
-              <div><h2>قائمة الخدمات</h2><p>أضف الخدمات أو عدّل تفاصيلها.</p></div>
-              <button className="button button-primary" onClick={() => { setEditing(null); setShowForm(true); }}>＋ إضافة خدمة</button>
-            </div>
-            {showForm && <ServiceForm service={editing} onSave={saveService} onCancel={() => { setShowForm(false); setEditing(null); }} />}
-            <div className="admin-table-wrap">
-              <table className="admin-table">
-                <thead><tr><th>الخدمة</th><th>القسم</th><th>إجراءات</th></tr></thead>
-                <tbody>
-                  {services.map((service) => (
-                    <tr key={service.id}>
-                      <td><span className="table-service-icon">{service.icon || '✦'}</span>{service.name}</td>
-                      <td>{service.category}</td>
-                      <td className="table-actions">
-                        <button onClick={() => { setEditing(service); setShowForm(true); }}>تعديل</button>
-                        <button className="delete-action" onClick={() => deleteService(service.id)}>حذف</button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              {services.length === 0 && <p className="empty-state">لا توجد خدمات بعد. أضف خدمتك الأولى.</p>}
-            </div>
-          </>
-        ) : tab === 'orders' ? (
-          <div className="admin-content-tab">
-            <div className="admin-list-heading"><div><h2>طلبات العملاء</h2><p>الطلبات المسجلة من الموقع المحلي والنموذج المنشور.</p></div></div>
-            {orders.length ? (
-              <div className="admin-table-wrap">
-                <table className="admin-table">
-                  <thead><tr><th>المرجع</th><th>العميل</th><th>الخدمة</th><th>الحالة</th><th>إجراء</th></tr></thead>
-                  <tbody>{orders.map((order) => (
-                    <tr key={order.id}>
-                      <td>{order.id}</td><td>{order.name}<br />{order.phone}</td><td>{order.service}</td>
-                      <td><select aria-label={`حالة ${order.id}`} value={order.status} onChange={(event) => {
-                        const next = orders.map((item) => item.id === order.id ? { ...item, status: event.target.value } : item);
-                        setOrders(next); localStorage.setItem(ORDERS_KEY, JSON.stringify(next));
-                      }}><option>جديد</option><option>قيد المتابعة</option><option>مكتمل</option><option>ملغى</option></select></td>
-                      <td><a href={`https://wa.me/${order.phone.replace(/\D/g, '')}?text=${encodeURIComponent(`مرحبًا ${order.name}، بخصوص طلبك ${order.id}`)}`} target="_blank" rel="noreferrer">واتساب</a></td>
-                    </tr>
-                  ))}</tbody>
-                </table>
-              </div>
-            ) : <div className="orders-empty"><span className="orders-empty-icon">✉</span><h2>لا توجد طلبات مسجلة بعد</h2><p>ستظهر هنا طلبات العملاء المقدمة من صفحة تفاصيل الخدمات.</p></div>}
-          </div>
-        ) : tab === 'articles' ? (
-          <div className="admin-content-tab">
-            <div className="admin-list-heading"><div><h2>إدارة المقالات</h2><p>أضف عنوانًا وصورة ووصفًا ومحتوى وكلمات مفتاحية.</p></div></div>
-            <form className="admin-form" onSubmit={(event) => {
-              event.preventDefault();
-              if (!articleForm.title.trim()) return;
-              const article = { ...articleForm, id: `article-${Date.now()}`, title: articleForm.title.trim(), date: articleForm.date || new Date().toISOString().slice(0, 10) };
-              const next = [article, ...articles];
-              setArticles(next); localStorage.setItem(ARTICLES_KEY, JSON.stringify(next));
-              setArticleForm({ title: '', summary: '', content: '', category: 'خدمات إلكترونية', image: '', keywords: '', date: '' });
-            }}>
-              <label>عنوان المقال<input required value={articleForm.title} onChange={(event) => setArticleForm((current) => ({ ...current, title: event.target.value }))} /></label>
-              <label>القسم<input value={articleForm.category} onChange={(event) => setArticleForm((current) => ({ ...current, category: event.target.value }))} /></label>
-              <label>الوصف المختصر<textarea rows="3" value={articleForm.summary} onChange={(event) => setArticleForm((current) => ({ ...current, summary: event.target.value }))} /></label>
-              <label>محتوى المقال<textarea rows="6" value={articleForm.content} onChange={(event) => setArticleForm((current) => ({ ...current, content: event.target.value }))} /></label>
-              <label>رابط الصورة<input value={articleForm.image} onChange={(event) => setArticleForm((current) => ({ ...current, image: event.target.value }))} /></label>
-              <label>الكلمات المفتاحية<input value={articleForm.keywords} onChange={(event) => setArticleForm((current) => ({ ...current, keywords: event.target.value }))} /></label>
-              <label>تاريخ النشر<input type="date" value={articleForm.date} onChange={(event) => setArticleForm((current) => ({ ...current, date: event.target.value }))} /></label>
-              <div className="form-actions"><button className="button button-primary" type="submit">نشر المقال</button></div>
-            </form>
-            {articles.map((article) => <div className="admin-row" key={article.id}><strong>{article.title}</strong><button onClick={() => {
-              const next = articles.filter((item) => item.id !== article.id); setArticles(next); localStorage.setItem(ARTICLES_KEY, JSON.stringify(next));
-            }}>حذف</button></div>)}
-          </div>
-        ) : (
-          <div className="admin-content-tab">
-            <div className="admin-list-heading"><div><h2>آراء العملاء</h2><p>أدر تقييمات وشهادات رضا العملاء.</p></div></div>
-            <form className="admin-form" onSubmit={(event) => {
-              event.preventDefault();
-              if (!testimonialForm.name.trim() || !testimonialForm.message.trim()) return;
-              const next = [{ id: `testimonial-${Date.now()}`, ...testimonialForm }, ...testimonials];
-              setTestimonials(next); localStorage.setItem(TESTIMONIALS_KEY, JSON.stringify(next));
-              setTestimonialForm({ name: '', message: '' });
-            }}>
-              <label>اسم العميل<input required value={testimonialForm.name} onChange={(event) => setTestimonialForm((current) => ({ ...current, name: event.target.value }))} /></label>
-              <label>الرأي<textarea required rows="3" value={testimonialForm.message} onChange={(event) => setTestimonialForm((current) => ({ ...current, message: event.target.value }))} /></label>
-              <div className="form-actions"><button className="button button-primary" type="submit">إضافة الرأي</button></div>
-            </form>
-            {testimonials.map((item) => <div className="admin-row" key={item.id}><strong>{item.name}</strong><span>{item.message}</span><button onClick={() => {
-              const next = testimonials.filter((testimonial) => testimonial.id !== item.id); setTestimonials(next); localStorage.setItem(TESTIMONIALS_KEY, JSON.stringify(next));
-            }}>حذف</button></div>)}
-          </div>
-        )}
-      </section>
-      <p className="admin-note">نسخة أولية: تعديلات الخدمات تُحفظ محليًا على هذا المتصفح فقط.</p>
-    </main>
-  );
-}
-
-function PublicPage({ services, onAdmin }) {
+function PublicPage({ services }) {
+  // إعادة عنوان ووصف الصفحة الرئيسية عند الرجوع إليها من صفحة داخلية.
+  useEffect(() => {
+    document.title = HOME_TITLE;
+    document.querySelector('meta[name="description"]')?.setAttribute('content', HOME_DESCRIPTION);
+  }, []);
   const [activeCategory, setActiveCategory] = useState('الكل');
   const [search, setSearch] = useState('');
-  const testimonials = readLocalArray(TESTIMONIALS_KEY);
   const visibleServices = useMemo(() => services.filter((service) => {
     const matchesCategory = activeCategory === 'الكل' || service.category === activeCategory;
-    const matchesSearch = `${service.name} ${service.description} ${service.category}`.includes(search.trim());
+    const matchesSearch = normalizeArabic(`${service.name} ${service.description} ${service.category}`).includes(normalizeArabic(search));
     return matchesCategory && matchesSearch;
   }), [services, activeCategory, search]);
 
   return (
     <>
-      <header className="site-header" id="home">
-        <div className="header-inner">
-          <Brand />
-          <nav className="main-nav" aria-label="التنقل الرئيسي">
-            <a href="#services">خدماتنا</a><a href="#social-security-guide">دليل الضمان</a>
-            <a href="#how-it-works">كيف نعمل</a><a href="#/blog">المدونة</a>
-            <a href="#/about">عن البهاء</a>
-          </nav>
-          <WhatsAppButton className="header-cta">تواصل عبر واتساب</WhatsAppButton>
-        </div>
-      </header>
+      <SiteHeader links={HOME_LINKS} id="home" />
 
       <main>
         <section className="hero">
@@ -367,7 +204,7 @@ function PublicPage({ services, onAdmin }) {
           <div className="catalog-tools">
             <div className="category-tabs" role="tablist" aria-label="تصفية الخدمات حسب القسم">
               {categories.map((category) => (
-                <button key={category} className={activeCategory === category ? 'active' : ''} onClick={() => setActiveCategory(category)}>{category}</button>
+                <button key={category} type="button" role="tab" aria-selected={activeCategory === category} className={activeCategory === category ? 'active' : ''} onClick={() => setActiveCategory(category)}>{category}</button>
               ))}
             </div>
             <label className="search-box">
@@ -416,14 +253,6 @@ function PublicPage({ services, onAdmin }) {
             <p className="guide-disclaimer">هذه إرشادات عامة لمساعدة العميل، وليست جهة حكومية أو ضمانًا للقبول. الشروط والقرار النهائي من وزارة الموارد البشرية والتنمية الاجتماعية. <a href="https://www.hrsd.gov.sa/ministry-services/services/نظام-الضمان-الاجتماعي-المطور" target="_blank" rel="noreferrer">راجعي المصدر الرسمي</a>.</p>
           </div>
         </section>
-        {testimonials.length > 0 && (
-          <section className="testimonials-section section-wrap" aria-label="آراء العملاء">
-            <div className="section-heading"><div><span className="eyebrow">ثقتكم تهمنا</span><h2>آراء <span>عملائنا</span></h2></div></div>
-            <div className="testimonials-grid">
-              {testimonials.map((item) => <article key={item.id}><div aria-hidden="true">★★★★★</div><p>{item.message}</p><strong>{item.name}</strong></article>)}
-            </div>
-          </section>
-        )}
         <section className="how-section" id="how-it-works">
           <div className="section-wrap">
             <div className="section-heading centered-heading">
@@ -438,6 +267,13 @@ function PublicPage({ services, onAdmin }) {
               <div className="step-card"><span className="step-number">03</span><span className="step-icon">↗</span><h3>تواصل عبر واتساب</h3><p>أرسل طلبك ونسّق التفاصيل مع فريق خدمة العملاء.</p></div>
             </div>
           </div>
+        </section>
+
+        <section className="trust-strip section-wrap" aria-label="معلومات عن البهاء">
+          <div><span aria-hidden="true">⌂</span><strong>مقرنا</strong><small>جدة</small></div>
+          <div><span aria-hidden="true">✆</span><strong>التواصل</strong><small>عبر واتساب البهاء</small></div>
+          <div><span aria-hidden="true">◈</span><strong>الأسعار</strong><small>تختلف حسب نوع الخدمة ومتطلباتها، وتُوضَّح التكلفة قبل تنفيذ الطلب</small></div>
+          <div><span aria-hidden="true">✓</span><strong>وضوح قبل البدء</strong><small>نوضح متطلبات كل خدمة وخطوات تنفيذها قبل البدء</small></div>
         </section>
 
         <section className="contact-banner section-wrap" id="about">
@@ -458,9 +294,15 @@ function PublicPage({ services, onAdmin }) {
             </nav>
           </div>
         </div>
+        <p className="footer-disclaimer">البهاء مكتب خدمات مساندة، وليس جهة حكومية أو جهة تمويل. القبول والقرار النهائي للجهة المختصة.</p>
         <div className="footer-bottom">
           <span>© البهاء. جميع الحقوق محفوظة.</span>
-          <a className="footer-privacy" href="#/privacy">سياسة الخصوصية</a>
+          <nav className="footer-legal" aria-label="روابط مهمة">
+            <a href="#/faq">الأسئلة الشائعة</a>
+            <a href="#/contact">تواصل معنا</a>
+            <a href="#/terms">الشروط والأحكام</a>
+            <a className="footer-privacy" href="#/privacy">سياسة الخصوصية</a>
+          </nav>
         </div>
       </footer>
     </>
@@ -470,18 +312,7 @@ function PublicPage({ services, onAdmin }) {
 function RouteHeader({ title, eyebrow }) {
   return (
     <>
-      <header className="site-header">
-        <div className="header-inner">
-          <Brand />
-          <nav className="main-nav" aria-label="التنقل الرئيسي">
-            <a href="#home">الرئيسية</a>
-            <a href="#services">الخدمات</a>
-            <a href="#/blog">المدونة</a>
-            <a href="#/contact">تواصل معنا</a>
-          </nav>
-          <WhatsAppButton className="header-cta">تواصل عبر واتساب</WhatsAppButton>
-        </div>
-      </header>
+      <SiteHeader links={ROUTE_LINKS} />
       <section className="route-heading">
         <div className="section-wrap">
           {eyebrow && <span className="eyebrow">{eyebrow}</span>}
@@ -503,8 +334,8 @@ function ServiceDetailPage({ services }) {
     );
   }, [service]);
 
-  const [order, setOrder] = useState({ name: '', phone: '', details: '', file: null });
-  const [sent, setSent] = useState(false);
+  const [order, setOrder] = useState({ name: '', phone: '', details: '' });
+  const [opened, setOpened] = useState(false);
 
   if (!service) {
     return (
@@ -515,38 +346,21 @@ function ServiceDetailPage({ services }) {
     );
   }
 
+  const whatsappMessage = [
+    `مرحبًا، أود طلب خدمة: ${service.name}`,
+    `الاسم: ${order.name.trim()}`,
+    `رقم الجوال: ${order.phone.trim()}`,
+    order.details.trim() ? `تفاصيل الطلب: ${order.details.trim()}` : '',
+  ].filter(Boolean).join('\n');
+  const orderLink = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(whatsappMessage)}`;
+
+  // لا يوجد خادم يستقبل الطلبات على GitHub Pages، لذلك يُرسل الطلب عبر واتساب مباشرة.
   function submitOrder(event) {
     event.preventDefault();
     if (!order.name.trim() || !order.phone.trim()) return;
-    const reference = `BH-${Date.now().toString().slice(-8)}`;
-    const record = {
-      id: reference,
-      name: order.name.trim(),
-      phone: order.phone.trim(),
-      service: service.name,
-      details: order.details.trim(),
-      createdAt: new Date().toISOString(),
-      status: 'جديد',
-      fileName: order.file?.name || '',
-    };
-    const orders = readLocalArray(ORDERS_KEY);
-    localStorage.setItem(ORDERS_KEY, JSON.stringify([record, ...orders]));
-
-    const formData = new FormData();
-    formData.append('form-name', 'customer-orders');
-    formData.append('name', record.name);
-    formData.append('phone', record.phone);
-    formData.append('service', record.service);
-    formData.append('details', record.details);
-    formData.append('reference', record.id);
-    formData.append('status', record.status);
-    formData.append('createdAt', record.createdAt);
-    if (order.file) formData.append('file', order.file);
-    fetch('/', { method: 'POST', body: formData }).catch((error) => console.error('تعذر إرسال الطلب إلى الاستضافة:', error));
-    setSent(true);
+    window.open(orderLink, '_blank', 'noopener');
+    setOpened(true);
   }
-
-  const whatsappMessage = `مرحبًا، أود طلب خدمة: ${service.name}\nالاسم: ${order.name}\nرقم الجوال: ${order.phone}\nتفاصيل الطلب: ${order.details}`;
 
   return (
     <main>
@@ -556,7 +370,7 @@ function ServiceDetailPage({ services }) {
           <div className="service-detail-icon" aria-hidden="true">{service.icon || '✦'}</div>
           <p className="service-detail-lead">{service.description}</p>
           <div className="service-detail-grid">
-            <div><span>السعر</span><strong>{service.price || 'يحدد بعد معرفة الطلب'}</strong></div>
+            <div><span>السعر</span><strong>{service.price || PRICE_NOTE}</strong></div>
             <div><span>مدة التنفيذ المتوقعة</span><strong>{service.duration || 'يحدد حسب نوع الطلب'}</strong></div>
           </div>
           <h2>المستندات والمتطلبات</h2>
@@ -572,21 +386,20 @@ function ServiceDetailPage({ services }) {
         </article>
         <aside className="order-panel" id="request-service">
           <h2>اطلب هذه الخدمة</h2>
-          {sent ? (
+          {opened ? (
             <div className="order-success">
-              <strong>تم تسجيل طلبك بنجاح</strong>
-              <p>راجعنا عبر واتساب لإكمال التفاصيل والمستندات.</p>
-              <a className="button button-whatsapp" target="_blank" rel="noreferrer" href={`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(whatsappMessage)}`}>إكمال الطلب عبر واتساب</a>
+              <strong>بقيت خطوة واحدة</strong>
+              <p>فتحنا لك محادثة واتساب فيها تفاصيل طلبك. اضغط «إرسال» داخل واتساب ليصلنا الطلب، وأرفق المستندات في المحادثة نفسها.</p>
+              <a className="button button-whatsapp" target="_blank" rel="noreferrer" href={orderLink}>لم تُفتح المحادثة؟ افتح واتساب</a>
+              <button className="button button-quiet" type="button" onClick={() => setOpened(false)}>تعديل بيانات الطلب</button>
             </div>
           ) : (
-            <form className="order-form" name="customer-orders" method="POST" data-netlify="true" onSubmit={submitOrder}>
-              <input type="hidden" name="form-name" value="customer-orders" />
+            <form className="order-form" onSubmit={submitOrder}>
               <label>اسم العميل<input name="name" required value={order.name} onChange={(event) => setOrder((current) => ({ ...current, name: event.target.value }))} /></label>
               <label>رقم الجوال<input name="phone" inputMode="tel" required value={order.phone} onChange={(event) => setOrder((current) => ({ ...current, phone: event.target.value }))} /></label>
               <label>تفاصيل الطلب<textarea name="details" rows="4" value={order.details} onChange={(event) => setOrder((current) => ({ ...current, details: event.target.value }))} /></label>
-              <label>إرفاق ملف<input name="file" type="file" onChange={(event) => setOrder((current) => ({ ...current, file: event.target.files[0] }))} /></label>
-              <button className="button button-gold" type="submit">إرسال الطلب</button>
-              <WhatsAppButton serviceName={service.name}>طلب مباشر عبر واتساب</WhatsAppButton>
+              <p className="order-note">المستندات تُرسل داخل محادثة واتساب بعد فتحها.</p>
+              <button className="button button-whatsapp" type="submit">إرسال الطلب عبر واتساب</button>
             </form>
           )}
         </aside>
@@ -595,29 +408,9 @@ function ServiceDetailPage({ services }) {
   );
 }
 
-function BlogPage() {
-  useEffect(() => setPageMeta('المدونة', 'مقالات متخصصة في الخدمات الإلكترونية والتمويل والتوظيف والخدمات المكتبية.'), []);
-  const articles = readLocalArray(ARTICLES_KEY);
-  return (
-    <main>
-      <RouteHeader title="المدونة" eyebrow="معرفة تساعدك على اتخاذ قرار أفضل" />
-      <section className="section-wrap blog-grid">
-        {articles.length ? articles.map((article) => (
-          <article className="article-card" key={article.id}>
-            {article.image && <img src={article.image} alt="" loading="lazy" />}
-            <div><span>{article.category || 'خدمات إلكترونية'}</span><h2>{article.title}</h2><p>{article.summary}</p><small>{article.date || 'تاريخ غير محدد'}</small></div>
-          </article>
-        )) : (
-          <div className="no-results"><span>◫</span><strong>المقالات قيد الإضافة</strong><p>يمكن لإدارة الموقع إضافة مقالات جديدة من لوحة التحكم.</p></div>
-        )}
-      </section>
-    </main>
-  );
-}
-
 function StaticPage({ page }) {
   const copy = {
-    about: ['من نحن', 'البهاء للخدمات الإلكترونية', 'نقدّم مساعدة في إنجاز الخدمات الإلكترونية والتمويل والتوظيف والخدمات المكتبية، ونوضح للعميل المتطلبات والشروط قبل البدء.'],
+    about: ['من نحن', 'البهاء للخدمات الإلكترونية', 'البهاء منصة من جدة تقدّم خدمات إلكترونية ومساندة رقمية في الخدمات الحكومية والتمويل والتوظيف والخدمات المكتبية.\nنوضح للعميل متطلبات كل خدمة وخطوات تنفيذها قبل البدء.\nالأسعار تختلف حسب نوع الخدمة ومتطلباتها، وتُوضَّح التكلفة قبل تنفيذ الطلب.\nالتواصل وتنسيق الطلبات عبر واتساب البهاء.'],
     faq: ['الأسئلة الشائعة', 'أسئلة تساعدك قبل الطلب', 'هل تقدمون خدمات حكومية؟ نساعد في تجهيز وتنفيذ الإجراءات، والخطوات الرسمية تتم عبر المنصات والجهات المختصة.\nهل الموافقة على التمويل مضمونة؟ لا؛ قرار الأهلية والتصنيف والتكلفة النهائي للجهة المرخصة.\nكيف أتابع طلبي؟ يتواصل معك فريقنا عبر رقم الجوال المسجل.'],
     contact: ['تواصل معنا', 'فريق البهاء بانتظارك', 'للاستفسار أو إرسال طلب جديد، تواصل معنا عبر واتساب واتضح لنا نوع الخدمة والمدينة والبيانات الأساسية.'],
     privacy: ['سياسة الخصوصية', 'حماية بياناتك مهمة لدينا', 'نستخدم بيانات الطلب لتنفيذ أو الاستجابة لطلبك فقط، ولا نبيع بيانات العملاء. يمكنك طلب تصحيح أو حذف بياناتك عبر واتساب.'],
@@ -636,61 +429,47 @@ function StaticPage({ page }) {
   );
 }
 
+function NotFoundPage() {
+  useEffect(() => setPageMeta('الصفحة غير موجودة', 'الصفحة المطلوبة غير موجودة في موقع البهاء للخدمات الإلكترونية.'), []);
+  return (
+    <main>
+      <RouteHeader title="الصفحة غير موجودة" eyebrow="خطأ 404" />
+      <div className="section-wrap route-empty">
+        <p>الرابط الذي فتحته غير صحيح أو لم يعد متاحًا.</p>
+        <a className="button button-gold" href="#home">العودة إلى الرئيسية</a>
+      </div>
+    </main>
+  );
+}
+
 export default function App() {
-  const [services, setServices] = useState(readServices);
-  const [isAdmin, setIsAdmin] = useState(window.location.hash === '#admin');
+  const services = initialServices;
   const [routeHash, setRouteHash] = useState(window.location.hash);
 
   useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(services));
-    } catch (error) {
-      console.error('تعذر حفظ قائمة الخدمات:', error);
-    }
-  }, [services]);
-
-  useEffect(() => {
-    const handleHashChange = () => {
-      setIsAdmin(window.location.hash === '#admin');
-      setRouteHash(window.location.hash);
-      window.scrollTo(0, 0);
-    };
+    const handleHashChange = () => setRouteHash(window.location.hash);
     window.addEventListener('hashchange', handleHashChange);
     return () => window.removeEventListener('hashchange', handleHashChange);
   }, []);
 
-  function openAdmin() {
-    window.location.hash = 'admin';
-    window.scrollTo(0, 0);
-  }
-
-  function returnToSite() {
-    window.location.hash = 'home';
-    window.scrollTo(0, 0);
-  }
-
-  if (isAdmin) {
-    return <AdminPage services={services} setServices={setServices} onBack={returnToSite} />;
-  }
+  // الصفحات المستقلة (#/...) تبدأ من أعلى، وروابط الأقسام (#services ...) تنتقل إلى القسم بعد عرضه.
+  useEffect(() => {
+    if (routeHash.startsWith('#/')) {
+      window.scrollTo(0, 0);
+    } else if (routeHash.length > 1) {
+      document.getElementById(routeHash.slice(1))?.scrollIntoView();
+    }
+  }, [routeHash]);
 
   if (routeHash.startsWith('#/service/')) {
     return <ServiceDetailPage services={services} />;
   }
-  if (routeHash === '#/blog') return <BlogPage />;
   if (routeHash === '#/about') return <StaticPage page="about" />;
   if (routeHash === '#/faq') return <StaticPage page="faq" />;
   if (routeHash === '#/contact') return <StaticPage page="contact" />;
   if (routeHash === '#/privacy') return <StaticPage page="privacy" />;
   if (routeHash === '#/terms') return <StaticPage page="terms" />;
+  if (routeHash.startsWith('#/')) return <NotFoundPage />;
 
-  return <PublicPage services={services} onAdmin={openAdmin} />;
+  return <PublicPage services={services} />;
 }
-
-
-
-
-
-
-
-
-

@@ -9,9 +9,20 @@ npm install
 npm run dev
 ```
 
-## إعداد Cloudflare Pages
+ثم افتح: http://localhost:5173/al-bahaa/
 
-- Build command: `npm run build`
-- Build output directory: `dist`
+## النشر
 
-مجلدات البناء والاعتمادات وبيانات ربط Netlify مستبعدة من مستودع المصدر.
+يُنشر الموقع تلقائيًا على GitHub Pages عند الرفع إلى فرع `main` عبر الملف `.github/workflows/deploy.yml`.
+
+- أمر البناء: `npm run build`
+- مجلد المخرجات: `dist`
+- رابط الموقع: https://albahaa552.github.io/al-bahaa/
+
+## الطلبات
+
+لا يوجد خادم أو قاعدة بيانات؛ نموذج الطلب يفتح محادثة واتساب برسالة جاهزة، ويصل الطلب عندما يضغط العميل «إرسال».
+
+## الخدمات
+
+قائمة الخدمات في `src/data/services.js`، وأي تعديل فيها يظهر لكل الزوار بعد النشر.

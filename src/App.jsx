@@ -9,6 +9,17 @@ const TESTIMONIALS_KEY = 'al-bahaa-testimonials-v1';
 const WHATSAPP_NUMBER = '966500022682';
 const PRICE_NOTE = 'تختلف حسب نوع الخدمة ومتطلباتها، وتُوضَّح التكلفة قبل تنفيذ الطلب';
 
+const MIN_PASSWORD_LENGTH = 12;
+
+// رابط استعادة كلمة المرور يعود إلى الموقع ببياناته بعد علامة #، فنقرؤها قبل أن يمسحها عميل Supabase.
+const AUTH_LINK = (() => {
+  const params = new URLSearchParams(window.location.hash.slice(1));
+  return {
+    recovery: params.get('type') === 'recovery' && params.has('access_token'),
+    failed: params.has('error_code') || params.has('error'),
+  };
+})();
+
 function readLocalArray(key, fallback = []) {
   try {
     const value = JSON.parse(localStorage.getItem(key));
@@ -89,6 +100,16 @@ function whatsappLink(serviceName) {
     ? `مرحبًا، أود الاستفسار عن خدمة: ${serviceName}`
     : 'مرحبًا، أود الاستفسار عن الخدمات المتاحة.';
   return `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;
+}
+
+// تحويل رقم العميل إلى الصيغة الدولية التي يتطلبها واتساب، مثل 05xxxxxxxx ← 9665xxxxxxxx.
+function whatsappNumber(contact) {
+  const digits = String(contact || '')
+    .replace(/[٠-٩]/g, (digit) => digit.charCodeAt(0) - 0x0660)
+    .replace(/[۰-۹]/g, (digit) => digit.charCodeAt(0) - 0x06F0)
+    .replace(/\D/g, '')
+    .replace(/^00/, '');
+  return digits.replace(/^(?:966)?0?(5\d{8})$/, '966$1');
 }
 
 function Brand({ compact = false }) {
@@ -215,11 +236,37 @@ function ServiceForm({ service, onSave, onCancel }) {
   );
 }
 
-function OwnerLogin({ onBack, onAuthenticated }) {
+function OwnerLogin({ onBack, onAuthenticated, linkFailed }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [error, setError] = useState('');
+  const [error, setError] = useState(linkFailed ? 'رابط الاستعادة غير صالح أو انتهت صلاحيته. اطلب رابطًا جديدًا.' : '');
+  const [notice, setNotice] = useState('');
+  const [forgot, setForgot] = useState(Boolean(linkFailed));
   const [loading, setLoading] = useState(false);
+
+  function toggleForgot() {
+    setForgot((current) => !current);
+    setError('');
+    setNotice('');
+  }
+
+  async function requestReset(event) {
+    event.preventDefault();
+    setError('');
+    setNotice('');
+    setLoading(true);
+    const { error: resetError } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+      redirectTo: `${window.location.origin}${import.meta.env.BASE_URL}`,
+    });
+    setLoading(false);
+    if (resetError) {
+      setError(resetError.status === 429
+        ? 'طلبات كثيرة خلال وقت قصير. انتظر قليلًا ثم حاول مرة أخرى.'
+        : 'تعذر إرسال رابط الاستعادة الآن. حاول مرة أخرى لاحقًا.');
+      return;
+    }
+    setNotice('إذا كان البريد مسجلًا فسيصلك رابط لتعيين كلمة مرور جديدة. تحقق أيضًا من البريد غير المرغوب.');
+  }
 
   async function login(event) {
     event.preventDefault();
@@ -244,18 +291,88 @@ function OwnerLogin({ onBack, onAuthenticated }) {
         <button className="button button-outline" type="button" onClick={onBack}>العودة إلى الموقع <span aria-hidden="true">←</span></button>
       </header>
       <section className="orders-empty" style={{ maxWidth: 520, margin: '60px auto' }}>
-        <h2>تسجيل دخول مالكة المنصة</h2>
-        <p>الدخول إلى لوحة الإدارة متاح لحساب المالك المصرح به فقط.</p>
-        <form className="admin-form" onSubmit={login} style={{ width: '100%', gridTemplateColumns: '1fr' }}>
+        <h2>{forgot ? 'استعادة كلمة المرور' : 'تسجيل دخول مالكة المنصة'}</h2>
+        <p>{forgot ? 'أدخل بريد حساب المالك لنرسل إليه رابط تعيين كلمة مرور جديدة.' : 'الدخول إلى لوحة الإدارة متاح لحساب المالك المصرح به فقط.'}</p>
+        <form className="admin-form" onSubmit={forgot ? requestReset : login} style={{ width: '100%', gridTemplateColumns: '1fr' }}>
           <label>البريد الإلكتروني
             <input type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} />
           </label>
-          <label>كلمة المرور
-            <input type="password" autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)} />
+          {!forgot && (
+            <label>كلمة المرور
+              <input type="password" autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)} />
+            </label>
+          )}
+          {error && <p role="alert" style={{ color: '#c36c6c', margin: 0 }}>{error}</p>}
+          {notice && <p role="status" style={{ margin: 0 }}>{notice}</p>}
+          <div className="form-actions">
+            {forgot
+              ? <button className="button button-primary" type="submit" disabled={loading}>{loading ? 'جارٍ الإرسال...' : 'إرسال رابط الاستعادة'}</button>
+              : <button className="button button-primary" type="submit" disabled={loading}>{loading ? 'جارٍ التحقق...' : 'تسجيل الدخول'}</button>}
+            <button className="button button-quiet" type="button" onClick={toggleForgot}>{forgot ? 'العودة لتسجيل الدخول' : 'نسيت كلمة المرور؟'}</button>
+          </div>
+        </form>
+      </section>
+    </main>
+  );
+}
+
+function ResetPassword({ onDone, onCancel, onExpired }) {
+  const [password, setPassword] = useState('');
+  const [confirmation, setConfirmation] = useState('');
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+
+  async function savePassword(event) {
+    event.preventDefault();
+    setError('');
+    if (password.length < MIN_PASSWORD_LENGTH) {
+      setError(`كلمة المرور يجب ألا تقل عن ${MIN_PASSWORD_LENGTH} حرفًا.`);
+      return;
+    }
+    if (password !== confirmation) {
+      setError('كلمتا المرور غير متطابقتين.');
+      return;
+    }
+    setLoading(true);
+    const { data } = await supabase.auth.getSession();
+    if (!data.session) {
+      onExpired();
+      return;
+    }
+    const { error: updateError } = await supabase.auth.updateUser({ password });
+    if (updateError) {
+      setLoading(false);
+      const messages = {
+        same_password: 'اختر كلمة مرور مختلفة عن السابقة.',
+        weak_password: 'كلمة المرور ضعيفة. استخدم كلمة أطول تجمع حروفًا وأرقامًا ورموزًا.',
+      };
+      setError(messages[updateError.code] || 'تعذر حفظ كلمة المرور. اطلب رابطًا جديدًا وحاول مرة أخرى.');
+      return;
+    }
+    // إنهاء أي جلسات أخرى مفتوحة بكلمة المرور القديمة.
+    await supabase.auth.signOut({ scope: 'others' });
+    onDone();
+  }
+
+  return (
+    <main className="admin-page">
+      <header className="admin-topbar">
+        <Brand compact />
+        <button className="button button-outline" type="button" onClick={onCancel}>إلغاء والعودة إلى الموقع <span aria-hidden="true">←</span></button>
+      </header>
+      <section className="orders-empty" style={{ maxWidth: 520, margin: '60px auto' }}>
+        <h2>تعيين كلمة مرور جديدة</h2>
+        <p>اختر كلمة مرور قوية لا تستخدمها في موقع آخر، من {MIN_PASSWORD_LENGTH} حرفًا على الأقل.</p>
+        <form className="admin-form" onSubmit={savePassword} style={{ width: '100%', gridTemplateColumns: '1fr' }}>
+          <label>كلمة المرور الجديدة
+            <input type="password" autoComplete="new-password" required value={password} onChange={(event) => setPassword(event.target.value)} />
+          </label>
+          <label>تأكيد كلمة المرور
+            <input type="password" autoComplete="new-password" required value={confirmation} onChange={(event) => setConfirmation(event.target.value)} />
           </label>
           {error && <p role="alert" style={{ color: '#c36c6c', margin: 0 }}>{error}</p>}
           <div className="form-actions">
-            <button className="button button-primary" type="submit" disabled={loading}>{loading ? 'جارٍ التحقق...' : 'تسجيل الدخول'}</button>
+            <button className="button button-primary" type="submit" disabled={loading}>{loading ? 'جارٍ الحفظ...' : 'حفظ كلمة المرور'}</button>
           </div>
         </form>
       </section>
@@ -387,7 +504,7 @@ function AdminPage({ services, setServices, onBack, onSignOut }) {
                     <tr key={order.id}>
                       <td>{order.id.slice(0, 8)}</td><td>{order.name}<br />{order.contact}</td><td>{order.category}<br /><small>{order.details}</small></td>
                       <td><select aria-label={`حالة ${order.id}`} value={order.status} onChange={(event) => updateOrderStatus(order.id, event.target.value)}><option value="new">جديد</option><option value="in_review">قيد المتابعة</option><option value="accepted">مكتمل</option><option value="rejected">ملغى</option></select></td>
-                      <td><a href={`https://wa.me/${order.contact.replace(/\D/g, '')}?text=${encodeURIComponent(`مرحبًا ${order.name}، بخصوص طلبك ${order.id.slice(0, 8)}`)}`} target="_blank" rel="noreferrer">واتساب</a>{order.attachment_path && <><br /><button type="button" onClick={() => openOrderAttachment(order.attachment_path)}>المرفق</button></>}</td>
+                      <td><a href={`https://wa.me/${whatsappNumber(order.contact)}?text=${encodeURIComponent(`مرحبًا ${order.name}، بخصوص طلبك ${order.id.slice(0, 8)}`)}`} target="_blank" rel="noreferrer">واتساب</a>{order.attachment_path && <><br /><button type="button" onClick={() => openOrderAttachment(order.attachment_path)}>المرفق</button></>}</td>
                     </tr>
                   ))}</tbody>
                 </table>
@@ -824,6 +941,8 @@ export default function App() {
   const [routeHash, setRouteHash] = useState(window.location.hash);
   const [authLoading, setAuthLoading] = useState(true);
   const [isOwner, setIsOwner] = useState(false);
+  const [recovering, setRecovering] = useState(AUTH_LINK.recovery);
+  const [linkFailed, setLinkFailed] = useState(AUTH_LINK.failed);
   const isAdmin = routeHash === '#admin';
 
   async function checkOwner(session) {
@@ -839,7 +958,8 @@ export default function App() {
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => checkOwner(data.session));
 
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+    const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === 'PASSWORD_RECOVERY') setRecovering(true);
       setAuthLoading(true);
       checkOwner(session);
     });
@@ -874,7 +994,24 @@ export default function App() {
     }
   }, [routeHash]);
 
+  // رابط استعادة منتهٍ: نعرض شاشة الإدارة مع نموذج طلب رابط جديد.
+  useEffect(() => {
+    if (linkFailed) window.location.hash = 'admin';
+  }, [linkFailed]);
+
+  function finishRecovery() {
+    setRecovering(false);
+    window.location.hash = 'admin';
+  }
+
+  async function cancelRecovery() {
+    await signOut();
+    setRecovering(false);
+    returnToSite();
+  }
+
   function returnToSite() {
+    setLinkFailed(false);
     window.location.hash = 'home';
     window.scrollTo(0, 0);
   }
@@ -882,6 +1019,16 @@ export default function App() {
   async function signOut() {
     await supabase.auth.signOut();
     setIsOwner(false);
+  }
+
+  if (recovering) {
+    return (
+      <ResetPassword
+        onDone={finishRecovery}
+        onCancel={cancelRecovery}
+        onExpired={() => { setRecovering(false); setLinkFailed(true); }}
+      />
+    );
   }
 
   if (isAdmin) {
@@ -893,6 +1040,7 @@ export default function App() {
         <OwnerLogin
           onBack={returnToSite}
           onAuthenticated={(session) => checkOwner(session)}
+          linkFailed={linkFailed}
         />
       );
     }
